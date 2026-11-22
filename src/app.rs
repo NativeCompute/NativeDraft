@@ -2758,7 +2758,9 @@ impl App {
         let here = self.page_here();
         let t = anim::ease(ctx, "ns-export-rise", true, 0.30);
         let revising = self.doc.meta.revising();
-        let size = Vec2::new(452.0, 476.0 + if revising { 128.0 } else { 0.0 });
+        let tall_id = egui::Id::new("ns-export-tall");
+        let tall = ctx.data(|d| d.get_temp::<f32>(tall_id)).unwrap_or(560.0 + if revising { 128.0 } else { 0.0 });
+        let size = Vec2::new(452.0, tall.min(screen.height() - 24.0));
         let rect = Rect::from_center_size(screen.center(), size * (0.97 + 0.03 * t));
 
         egui::Area::new(egui::Id::new("ns-export"))
@@ -2957,6 +2959,13 @@ impl App {
                             Color32::from_gray(120),
                         );
                     }
+                }
+
+                // the card fits what's in it here---
+                let need = (ui.min_rect().bottom() - win.top()) / (0.97 + 0.03 * t) + 18.0 + 30.0 + 18.0;
+                if (need - tall).abs() > 0.5 {
+                    ctx.data_mut(|d| d.insert_temp(tall_id, need));
+                    ctx.request_repaint();
                 }
 
                 // foot here---
