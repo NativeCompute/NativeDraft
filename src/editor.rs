@@ -464,10 +464,16 @@ fn page_body(
         };
         let ink = if dimmed { theme::wash(ink, 70) } else { ink };
 
+        let held = doc.blocks[i].text.trim();
+        let open = element == Element::Parenthetical && !held.is_empty() && !held.starts_with('(');
+        let close = element == Element::Parenthetical && !held.is_empty() && !held.ends_with(')');
+        let nudge = if open { char_w } else { 0.0 };
+        let room = width_px - if open { char_w } else { 0.0 } - if close { char_w } else { 0.0 };
+
         let row_top = ui.cursor().top();
         let lay_row = |ui: &mut egui::Ui, doc: &mut Document| {
             ui.horizontal(|ui| {
-                ui.add_space(geo.lead + indent_px);
+                ui.add_space(geo.lead + indent_px + nudge);
                 let block = &mut doc.blocks[i];
                 egui::TextEdit::multiline(&mut block.text)
                     .id(id)
@@ -477,7 +483,7 @@ fn page_body(
                         font.clone()
                     })
                     .text_color(ink)
-                    .desired_width(width_px)
+                    .desired_width(room)
                     .desired_rows(1)
                     .frame(false)
                     .margin(egui::Margin::symmetric(0.0, 1.0))
@@ -618,6 +624,23 @@ fn page_body(
         }
         if !under.is_empty() {
             ui.painter().set(bg_idx, egui::Shape::Vec(under));
+        }
+
+        // a parenthetical's brackets while it's typed here---
+        if open || close {
+            let bracket = |mark: &str, at: Pos2| {
+                let g = ui.painter().layout_no_wrap(mark.to_string(), font.clone(), ink);
+                ui.painter().galley(at, g, ink);
+            };
+            if open {
+                let first = output.galley.pos_from_ccursor(CCursor::new(0));
+                bracket("(", output.galley_pos + first.min.to_vec2() - Vec2::new(char_w, 0.0));
+            }
+            if close {
+                let n = doc.blocks[i].text.trim_end().chars().count();
+                let end = output.galley.pos_from_ccursor(CCursor::new(n));
+                bracket(")", output.galley_pos + end.min.to_vec2());
+            }
         }
 
         // smarttype's suggestion ghost here---
